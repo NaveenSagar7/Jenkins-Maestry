@@ -8,7 +8,7 @@ pipeline {
   }
 
   environment {
-    REMOTE_HOST = 'ec2-3-110-213-204.ap-south-1.compute.amazonaws.com'  // 🖥️ Targeted EC2 instance
+    REMOTE_HOST = '10.11.12.80'  // 🖥️ Targeted EC2 instance
     REMOTE_USER = 'ec2-user'
     REMOTE_DIR  = '/data/web/secure/application1'
   }
