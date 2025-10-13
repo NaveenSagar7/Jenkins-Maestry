@@ -84,4 +84,7 @@ After a successful run:
 - Integrate a rollback stage (restore last `.bak` file).
 
 
+Miscallenous:
 
+Donot use bash_profile for setting JAVA_HOME
+Use setenv.sh file to set java_home because jenkins doesn't takes bash_profile so as to start/stop the tomcat instances.
