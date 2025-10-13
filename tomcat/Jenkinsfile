@@ -1,20 +1,24 @@
 pipeline {
   agent {
-    docker { image 'ci-ssh:1.0'; args '-u root'; reuseNode false }
+    docker {
+      image 'ci-ssh:1.0'   // your agent image with openssh-client + curl
+      args '-u root'
+      reuseNode false
+    }
   }
 
   environment {
-    REMOTE_HOST   = '10.11.12.80'
+    // --- Targeted EC2 details ---
+    REMOTE_HOST   = '10.11.12.80'         // private IP (same VPC)
     REMOTE_USER   = 'ec2-user'
+
+    // --- Tomcat layout on target ---
     CATALINA_HOME = '/app/tomcat'
     WEBAPPS_DIR   = '/app/tomcat/webapps'
 
-    //  NEW: where the WAR lives in your repo
-    LOCAL_WAR = 'tomcat/gts9.war'   // path inside the workspace
-
-    //  (optional) name to deploy as on the server
-    WAR_NAME  = 'gts9.war'
-    APP_URL   = 'http://10.11.12.80:8080/gts9/'
+    // --- Artifact in your repo & deploy name ---
+    LOCAL_WAR     = 'tomcat/gts9.war'     // path inside the repo
+    WAR_NAME      = 'gts9.war'            // name to land as on server
   }
 
   stages {
@@ -32,40 +36,50 @@ pipeline {
       }
     }
 
-    stage('Deploy WAR & Restart Tomcat') {
+    stage('Deploy & Restart Tomcat') {
       steps {
         sshagent(credentials: ['ec2-ssh']) {
           sh '''
             set -e
 
+            # non-interactive SSH setup
             mkdir -p ~/.ssh && chmod 700 ~/.ssh
             touch ~/.ssh/known_hosts && chmod 600 ~/.ssh/known_hosts
             ssh-keyscan -H "${REMOTE_HOST}" >> ~/.ssh/known_hosts
 
+            # ensure dirs & perms (idempotent)
             ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo mkdir -p ${WEBAPPS_DIR} && sudo chown -R ${REMOTE_USER}:${REMOTE_USER} ${CATALINA_HOME}"
 
-            # Stop Tomcat (use scripts or systemd)
+            # stop tomcat (ignore if already stopped)
             ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo ${CATALINA_HOME}/bin/shutdown.sh || true"
-            # ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo systemctl stop tomcat || true"
 
-            # Backup existing WAR (if present)
+            # backup existing WAR (if present)
             ssh ${REMOTE_USER}@${REMOTE_HOST} "if [ -f ${WEBAPPS_DIR}/${WAR_NAME} ]; then mv ${WEBAPPS_DIR}/${WAR_NAME} ${WEBAPPS_DIR}/${WAR_NAME}.bak.$(date +%s); fi"
 
-            # Upload from the NEW repo path, then move into place
+            # upload atomically and move into place
             scp "${LOCAL_WAR}" ${REMOTE_USER}@${REMOTE_HOST}:/tmp/${WAR_NAME}
             ssh ${REMOTE_USER}@${REMOTE_HOST} "mv /tmp/${WAR_NAME} ${WEBAPPS_DIR}/${WAR_NAME}"
 
-            # Start Tomcat
+            # start tomcat (setenv.sh supplies JAVA_HOME/JRE_HOME)
             ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo ${CATALINA_HOME}/bin/startup.sh"
-            # ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo systemctl start tomcat"
+          '''
+        }
+      }
+    }
 
-            # Health check (run on target instance)
-            ssh ${REMOTE_USER}@${REMOTE_HOST} '
-              for i in $(seq 1 30); do
-                curl -sf -m 2 http://localhost:8080/gts9/ >/dev/null && { echo "App is up"; exit 0; }
-                sleep 2
-              done
-              echo "App did not become healthy within timeout"; exit 1
+    stage('Health check (on target)') {
+      steps {
+        sshagent(credentials: ['ec2-ssh']) {
+          sh '''
+            # run the health check ON the target to avoid VPC visibility issues
+            ssh ${REMOTE_USER}@${REMOTE_HOST} 'bash -s' <<'REMOTE'
+            set -e
+            for i in $(seq 1 30); do
+              curl -sf -m 2 http://localhost:8080/gts9/ >/dev/null && { echo "App is up"; exit 0; }
+              sleep 2
+            done
+            echo "App did not become healthy within timeout"; exit 1
+REMOTE
           '''
         }
       }
@@ -73,7 +87,7 @@ pipeline {
   }
 
   post {
-    success { echo "✅ Deployed ${WAR_NAME} and restarted Tomcat successfully." }
-    failure { echo "❌ Deployment failed. Check console output." }
+    success { echo '✅ WAR deployed and app is healthy.' }
+    failure { echo '❌ Deployment failed — check console output for the first error.' }
   }
 }
