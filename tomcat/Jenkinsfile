@@ -13,7 +13,7 @@ pipeline {
     LOCAL_WAR = 'main/tomcat/gts9.war'   // path inside the workspace
 
     //  (optional) name to deploy as on the server
-    WAR_NAME  = 'gts.war'
+    WAR_NAME  = 'gts9.war'
     APP_URL   = 'http://10.11.12.80:8080/gts9/'
   }
 
