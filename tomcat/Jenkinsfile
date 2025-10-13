@@ -45,7 +45,7 @@ pipeline {
             ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo mkdir -p ${WEBAPPS_DIR} && sudo chown -R ${REMOTE_USER}:${REMOTE_USER} ${CATALINA_HOME}"
 
             # Stop Tomcat (use scripts or systemd)
-            ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo JAVA_HOME=/app/jdk ${CATALINA_HOME}/bin/shutdown.sh || true"
+            ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo ${CATALINA_HOME}/bin/shutdown.sh || true"
             # ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo systemctl stop tomcat || true"
 
             # Backup existing WAR (if present)
@@ -56,7 +56,7 @@ pipeline {
             ssh ${REMOTE_USER}@${REMOTE_HOST} "mv /tmp/${WAR_NAME} ${WEBAPPS_DIR}/${WAR_NAME}"
 
             # Start Tomcat
-            ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo JAVA_HOME=/app/jdk ${CATALINA_HOME}/bin/startup.sh"
+            ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo ${CATALINA_HOME}/bin/startup.sh"
             # ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo systemctl start tomcat"
 
             # Health check
