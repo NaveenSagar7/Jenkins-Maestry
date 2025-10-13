@@ -59,12 +59,13 @@ pipeline {
             ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo ${CATALINA_HOME}/bin/startup.sh"
             # ssh ${REMOTE_USER}@${REMOTE_HOST} "sudo systemctl start tomcat"
 
-            # Health check
-            for i in $(seq 1 30); do
-              curl -sf -m 2 "${APP_URL}" >/dev/null && { echo "App is up"; exit 0; }
-              sleep 2
-            done
-            echo "App did not become healthy within timeout"; exit 1
+            # Health check (run on target instance)
+            ssh ${REMOTE_USER}@${REMOTE_HOST} '
+              for i in $(seq 1 30); do
+                curl -sf -m 2 http://localhost:8080/gts9/ >/dev/null && { echo "App is up"; exit 0; }
+                sleep 2
+              done
+              echo "App did not become healthy within timeout"; exit 1
           '''
         }
       }
