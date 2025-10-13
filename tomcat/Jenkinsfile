@@ -10,7 +10,7 @@ pipeline {
     WEBAPPS_DIR   = '/app/tomcat/webapps'
 
     //  NEW: where the WAR lives in your repo
-    LOCAL_WAR = 'main/tomcat/gts9.war'   // path inside the workspace
+    LOCAL_WAR = 'tomcat/gts9.war'   // path inside the workspace
 
     //  (optional) name to deploy as on the server
     WAR_NAME  = 'gts9.war'
